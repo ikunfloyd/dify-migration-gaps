@@ -1,8 +1,11 @@
 # PR — app-DSL carrier
 
 Opened as [#43280](https://github.com/langgenius/dify/pull/43280) on 2026-09-30 from branch
-`kr-dataset-drop-warning` on the fork, and rebased onto `main` on 2026-10-28 after 1.18.0
-conflicted with it. The title and body below are the ones on the PR, unchanged since it was opened.
+`kr-dataset-drop-warning` on the fork, and rebased onto `main` on 2026-10-28 and 2026-12-04, each
+time after an upstream change conflicted with it. The title and body below are the ones on the PR.
+The title is unchanged since it was opened; the body was edited once, on 2026-12-04, to correct
+statements that had gone stale against `main` (a moved web file, a `!r` claim that 1.18.0 made
+false, the tool versions and what was run) and to mention the rebuilt tests.
 
 ---
 
@@ -41,14 +44,14 @@ node to rebind. This is the patch offered in #43062.
 differs:
 
 - The message carries the node title. The web client de-duplicates import warnings by message
-  text (`dsl-import-warning-description.tsx`: a `Set` over `message.trim()`, then at most
-  `MAX_VISIBLE_IMPORT_WARNINGS = 3` shown), so with a fixed message these warnings alone collapse
-  to one line without ever reaching the limit or its `…` overflow marker: the count is not
-  truncated, it is gone. With the title, each distinctly titled node survives de-duplication,
-  subject to the same three-message display limit as every other warning. This also matches the
-  existing `DslImportWarning` construction sites under `services/`, every one of which names the
-  thing it is about (skill, tool, secret, contact, dataset) with `!r`. A node with no `title` is
-  reported under the English default label, `Knowledge Retrieval`.
+  text (`web/features/dsl-import/warning-description.tsx`: a `Set` over `message.trim()`, then
+  at most `MAX_VISIBLE_IMPORT_WARNINGS = 3` shown), so with a fixed message these warnings alone
+  collapse to one line without ever reaching the limit or its `…` overflow marker: the count is
+  not truncated, it is gone. With the title, each distinctly titled node survives
+  de-duplication, subject to the same three-message display limit as every other warning. This
+  also matches the `DslImportWarning` construction sites under `services/agent/`, each of which
+  names the thing it is about (skill, tool, secret, contact, dataset) with `!r`. A node with no
+  `title` is reported under the English default label, `Knowledge Retrieval`.
 - The `path` reaches the element (`workflow.graph.nodes.{i}.data.dataset_ids.{j}`) rather than
   stopping at the list, matching the existing `agent_knowledge_unresolved` shape.
 
@@ -63,12 +66,13 @@ performs no database access.
   `code="workflow_knowledge_unresolved"`, the element path, and `details={"node_id", "node_title"}`.
   Empty strings are skipped, since an empty string was never a reference to lose. The persisted
   `dataset_ids` are identical to before for every input.
-- `api/tests/unit_tests/services/test_app_dsl_service.py`: one helper and eight tests, next to
-  the existing viewport test for the same loop. They pin the warning's exact code, path, message
-  and details; one warning per unresolved element; separate warnings with distinct messages for
-  two nodes; the default label for an untitled node; promotion of the status to
-  `COMPLETED_WITH_WARNINGS`; and three cases that must stay silent (own-workspace ciphertext,
-  plain id, empty string). Five of the eight fail if the loop is reverted.
+- `api/tests/unit_tests/services/test_app_dsl_service.py`: a recording stand-in for
+  `WorkflowService`, one helper and eight tests, next to the existing viewport test for the same
+  loop. They pin the warning's exact code, path, message and details; one warning per unresolved
+  element; separate warnings with distinct messages for two nodes; the default label for an
+  untitled node; promotion of the status to `COMPLETED_WITH_WARNINGS`; and three cases that must
+  stay silent (own-workspace ciphertext, plain id, empty string). Five of the eight fail if the
+  loop is reverted.
 
 One externally visible consequence: a cross-workspace import that loses a reference and would
 otherwise return `COMPLETED` now returns `COMPLETED_WITH_WARNINGS`. Every in-tree consumer already accepts that
@@ -84,15 +88,20 @@ Out of scope, deliberately: the RAG-pipeline importer has a structurally identic
 
 ## Verification
 
-- The eight new unit tests pass on a patched 1.17.1 build (the replaced block is byte-identical
-  between 1.17.1 and `main`); the existing tests in the file are untouched.
-- `ruff check`, `ruff format --check` (0.16.9) and `pyrefly check` (1.3.1, core config and
-  `tests/unit_tests/pyrefly.toml`) are clean on the two changed files. The full `make lint`
-  (import-linter and the rest) is left to CI.
-- End to end, the reproduction from #43062 re-run against the patched build: the cross-workspace
-  import returns `completed-with-warnings` naming the node, while a same-workspace re-import of
-  the byte-identical artifact and a plaintext-id import both stay at `completed` with no
-  warnings. Scripts and evidence: https://github.com/ikunfloyd/dify-migration-gaps
+- With dependencies synced from `main`'s `uv.lock` (`--dev --group evaluation`, as CI does), the
+  whole of `test_app_dsl_service.py` passes on this branch, the eight new tests included; with
+  the service change reverted, five of the eight fail. The existing tests in the file are
+  untouched.
+- The backend steps of `make lint` and `make type-check`, run one by one on this branch, are all
+  clean: `ruff format --check` and `ruff check` over `api/` (0.17.3), the response-contract
+  linter, `lint-imports`, `dotenv-linter`, the `scripts/check_no_*` guards against `main`, and
+  `pyrefly check` (1.5.0) under the core, `tests/unit_tests` and `tests/e2e_tests/containers`
+  configs.
+- End to end, the reproduction from #43062 re-run against a patched 1.17.1 build (the replaced
+  block is byte-identical between 1.17.1 and `main`): the cross-workspace import returns
+  `completed-with-warnings` naming the node, while a same-workspace re-import of the
+  byte-identical artifact and a plaintext-id import both stay at `completed` with no warnings.
+  Scripts and evidence: https://github.com/ikunfloyd/dify-migration-gaps
 
 ## Checklist
 
@@ -100,12 +109,12 @@ Out of scope, deliberately: the RAG-pipeline importer has a structurally identic
 - [x] I understand that this PR may be closed in case there was no previous discussion or issues. (This doesn't apply to typos!)
 - [x] I've verified the change and added or updated tests where meaningful regression risk justifies coverage.
 - [ ] I've updated the documentation accordingly.
-- [ ] I ran `make lint && make type-check` (backend) and `vp staged` (frontend) to appease the lint gods (ruff and pyrefly clean on the changed files; full `make lint` left to CI)
+- [ ] I ran `make lint && make type-check` (backend) and `vp staged` (frontend) to appease the lint gods (not as `make` targets: their backend steps were run one by one, all clean, see Verification; no frontend files changed)
 ````
 
 ---
 
-## Notes for posting (not part of the PR)
+## Notes for posting (not part of the PR; written when it was opened, 2026-09-30)
 
 - The checklist above is the template's current one on `main`; the third item's wording changed
   recently ("where meaningful regression risk justifies coverage"). Verify against the box when
@@ -117,3 +126,5 @@ Out of scope, deliberately: the RAG-pipeline importer has a structurally identic
   the only diagnostic, on pristine `main` and on the branch alike, is the `yaml` untyped-import
   warning, which CI's `types-PyYAML` silences. import-linter was not run (needs `uv sync`).
 - After opening, comment once on #43062 linking the PR, so the issue shows both.
+- 2026-12-04: the verification above was redone on the rebased branch and the body's Verification
+  section rewritten to match; what was run, and how, is in `docs/repro-log.md`.

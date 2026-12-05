@@ -596,3 +596,69 @@ update). GitHub re-evaluated #43280 within seconds: head `762f856e9a`, still one
 `MERGEABLE` (`BLOCKED` only on the review requirement, as before). Only the two label workflows
 ran on the new head. No comment posted: the push is visible on the PR timeline, the maintainer has
 already named this PR as the one to review, and a comment would add nothing they cannot see.
+
+## 2026-12-04 — conflicting again; rebased, tests rebuilt for `main`'s CI guards, PR body corrected
+
+On 2026-12-01 [#45918](https://github.com/langgenius/dify/pull/45918) (external agents) inserted
+`graph = self._import_external_graph(...)` directly above the `for` line this patch rewrites, and
+#43280 turned `CONFLICTING`. Nothing else had happened on the PR or on #43062 since the 11-20 label.
+
+Rebased `kr-dataset-drop-warning` onto `origin/main @ 409314a4a1` (1402 commits past `ea5e4e9e21`).
+One conflict, one line: upstream's call is kept and the patch's `enumerate` loop follows it.
+`import_graph` (`services/external_agents/workflow_portability.py`) deep-copies the graph and
+rewrites only external-agent nodes in place — it never reorders, adds or removes nodes — so the
+index in the warning path is still the node's position. The service hunk's added and removed lines
+are unchanged.
+
+Before pushing, `main`'s Style workflow was re-read, and the patch's tests failed two of its guard
+scripts: `scripts/check_no_new_test_doubles.py` (no new `Mock`/`MagicMock`/`SimpleNamespace`; on
+`main` since 2026-10-14, #43572, so the head pushed on 10-28 already failed it) and
+`scripts/check_no_new_cast.py` (since 2026-10-30, #44828). Nothing on GitHub showed it, because CI
+has never executed on this PR — first-time-contributor workflows wait for a maintainer's approval.
+The 10-28 checks covered ruff and pyrefly but not these guards; they are part of the checks now.
+
+The test helper was rebuilt from `main`'s own fixtures: `_app()` and `_account()` (a real `App` and
+`Account`), the `unbound_session` fixture (database access fails loudly), and a dataclass
+`_RecordingWorkflowService` installed with `monkeypatch.setattr(..., lambda: ...)`, the way
+`_DraftWorkflowService` already is in the same file. It is kept in its own block rather than folded
+into `_DraftWorkflowService`, so the diff stays in one place. The tests now read the saved draft's
+`graph_dict` (the JSON the draft would store) and the helper requires exactly one save; the
+assertions are otherwise unchanged.
+
+The commit message named `DatasetRetrieval.knowledge_retrieval`, which #44483 removed on 11-30. The
+sentence now describes the behaviour without naming a class: an empty `dataset_ids` reaches
+`list_available_datasets`, which returns `[]`, then `_empty_result()`
+(`services/knowledge/retrieval/application.py:88-89`), and the node returns `SUCCEEDED`. Author and
+author date unchanged. New head `29a9131d7a`: service +23/−9 (as before), tests +191.
+
+Verification, on `git archive`s of the commit and of `main` in a throwaway `dify-api:1.18.0`
+container, with a venv synced from `main`'s `uv.lock` (`--dev --group evaluation`, as CI does; git
+had to be installed for the `flask-restx` git dependency):
+
+- `-k knowledge` 8 passed; the whole of `test_app_dsl_service.py` 110 passed.
+- `main`'s service with the new tests: 5 failed / 105 passed, each failure on the warning or status
+  assertion after the import itself completed.
+- All ten guard scripts exit 0 in a scratch repo with `main`'s files as the base commit (the
+  `--base-rev HEAD^1` that CI uses); in the same harness the old helper fails `test_doubles`
+  (11 hits) and `cast` (2).
+- The backend steps of `make lint` and `make type-check`: `ruff format --check` and `ruff check`
+  over `api/` (0.17.3) clean; response-contract lint 0 mismatches; `lint-imports` 149 kept,
+  0 broken; `dotenv-linter` clean; pyrefly 1.5.0 under the core, `tests/unit_tests` and
+  `tests/e2e_tests/containers` configs, 0 diagnostics, same as pristine `main`.
+- The 12-line span the patch replaces is still byte-identical between 1.17.1 and `main`, so the
+  end-to-end result from the 1.17.1 bed carries over.
+
+Pushed with `--force-with-lease` on `762f856e9a` (`+ 762f856e9a...29a9131d7a`, forced update);
+`main` had moved one commit (#47666, console audio, unrelated) and the merge stayed clean. GitHub:
+head `29a9131d7a`, one commit, `MERGEABLE` (`BLOCKED` only on review). The two labelers ended in
+`startup_failure`, as they did on every PR that day — a repo-wide problem, not this branch;
+Semantic Pull Request waits for approval.
+
+The PR body had four statements that were stale or false against `main`, and they were corrected —
+the first edit of the body since it was opened: the claim that every `DslImportWarning` under
+`services/` names its subject with `!r` (false since 1.18.0 added `knowledge_fs_space_unresolved`
+with a fixed message, and #45918 added a second; now scoped to `services/agent/`, where all nine
+sites use `!r`); the web file path (moved by #47176); the Verification section (tool versions, a
+1.17.1 build, "left to CI"); and the checklist remark. A fifth line changed because the tests did.
+Nothing else in the body moved, and its CRLF line endings were kept, so the edit history shows only
+those lines. No comment posted.

@@ -6,13 +6,14 @@ reproduction that established the defect.
 Opened upstream as [#43280](https://github.com/langgenius/dify/pull/43280) on 2026-09-30, with
 `Fixes #43062`. Dify's PR template asks for an associated issue and warns that a PR without prior
 discussion may be closed (`.github/pull_request_template.md` on `main`), so the issue was filed
-first. Rebased onto `main` on 2026-10-28; see `docs/repro-log.md`.
+first. Rebased onto `main` on 2026-10-28 and again on 2026-12-04, when the tests were also rebuilt
+for `main`'s new CI guards; see `docs/repro-log.md`.
 
 | | |
 |---|---|
 | Patch | [`0001-report-dropped-knowledge-references.patch`](0001-report-dropped-knowledge-references.patch) |
-| Applies to | `langgenius/dify` `origin/main` @ `ea5e4e9e21` (2026-10-28) — the PR branch was rebased onto it after 1.18.0 conflicted, so the patch applies cleanly; opened as [#43280](https://github.com/langgenius/dify/pull/43280) |
-| Size | `api/services/app_dsl_service.py` **+23 −9**; `api/tests/.../test_app_dsl_service.py` **+179** (one helper, eight tests) |
+| Applies to | `langgenius/dify` `origin/main` @ `409314a4a1` (2026-12-04) — the PR branch was rebased onto it after #45918 conflicted, so the patch applies cleanly; opened as [#43280](https://github.com/langgenius/dify/pull/43280) |
+| Size | `api/services/app_dsl_service.py` **+23 −9**; `api/tests/.../test_app_dsl_service.py` **+191** (a recording stand-in for `WorkflowService`, one helper, eight tests) |
 | Scope | the app-DSL carrier only. The RAG-pipeline carrier (S4) needs a response-schema change first and is deliberately not touched here |
 
 ## What it does
@@ -51,11 +52,12 @@ the original index, which survives duplicates in a way an aggregate count would 
 
 This composes with how the web client renders them, which is also why decision 1 puts the node
 title in the *message* and not only in `details`:
-`web/app/components/app/create-from-dsl-modal/dsl-import-warning-description.tsx` de-duplicates by
-message text (`new Set(warnings.map(w => w.message.trim()))`) and shows at most three. So several
-losses inside one node collapse to a single line — which is what an operator wants — while losses
-in different nodes stay distinct, because the titles differ. Had the message omitted the title,
-every warning would have collapsed into one and the operator would not know how many nodes to fix.
+`web/features/dsl-import/warning-description.tsx` (moved there from
+`web/app/components/app/create-from-dsl-modal/` by #47176) de-duplicates by message text
+(`new Set(warnings.map(w => w.message.trim()))`) and shows at most three. So several losses inside
+one node collapse to a single line — which is what an operator wants — while losses in different
+nodes stay distinct, because the titles differ. Had the message omitted the title, every warning
+would have collapsed into one and the operator would not know how many nodes to fix.
 
 **3. Empty strings are skipped, not reported.**
 
@@ -74,9 +76,12 @@ operator can find on a canvas.
 ## Verification
 
 **Unit tests** — eight, in `api/tests/unit_tests/services/test_app_dsl_service.py`, next to
-`test_create_or_update_app_removes_imported_workflow_viewport` (which covers the viewport handling
-immediately above the patched loop, so the fixture shape was already established there). Run
-against a real 1.17.1 build, all passing:
+`test_create_or_update_app_removes_imported_workflow_viewport`, which covers the viewport handling
+immediately above the patched loop. Since 2026-12-04 they are built from `main`'s own test
+fixtures — a real `App` and `Account`, the `unbound_session` fixture, and a small recording
+stand-in for `WorkflowService` — because `main`'s CI now rejects new `Mock`, `SimpleNamespace` and
+`cast` calls in tests. Run on the PR branch with dependencies synced from `main`'s `uv.lock`, all
+passing:
 
 | test | pins |
 |---|---|
@@ -120,11 +125,12 @@ The response body the experiment now returns
 }
 ```
 
-**Where this was executed.** Both the unit tests and the end-to-end run were exercised on a
-**1.17.1** build, because that is what the reproduction bed runs. The patch itself targets
-`origin/main`; the block it replaces is byte-for-byte identical at both revisions, which is why the
-same change ports cleanly. It has **not** been executed on a main build — stated plainly rather
-than implied, since the two are not the same claim.
+**Where this was executed.** The unit tests run on the PR branch itself, with dependencies synced
+from `main`'s `uv.lock`. The end-to-end run was exercised on a **1.17.1** build, because that is
+what the reproduction bed runs; the block the patch replaces is byte-for-byte identical in 1.17.1
+and on `main` (re-checked 2026-12-04), which is why that result carries over. The end-to-end run
+has **not** been executed on a main build — stated plainly rather than implied, since the two are
+not the same claim.
 
 ## Known edge cases, not fixed here
 
@@ -146,7 +152,7 @@ have to find them.
   list at all, so it needs a schema change before the same approach is even expressible. Separate
   issue, separate patch.
 - **The migration-package mover (R6).** It delegates to this carrier and then discards the warning
-  channel — `import_service.py:345` accepts `COMPLETED_WITH_WARNINGS` as success and never reads
+  channel — `import_service.py:345` (1.17.1; `:362` on `main`) accepts `COMPLETED_WITH_WARNINGS` as success and never reads
   the list. This patch makes the warning exist; that path still throws it away.
 - **Visibility at runtime.** A node whose references were dropped still executes as `SUCCEEDED`
   with `result: []`. This patch makes the loss visible *at import time*, which is where the
