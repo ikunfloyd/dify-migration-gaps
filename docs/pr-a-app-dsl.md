@@ -2,10 +2,13 @@
 
 Opened as [#43280](https://github.com/langgenius/dify/pull/43280) on 2026-09-30 from branch
 `kr-dataset-drop-warning` on the fork, and rebased onto `main` on 2026-10-28 and 2026-12-04, each
-time after an upstream change conflicted with it. The title and body below are the ones on the PR.
-The title is unchanged since it was opened; the body was edited once, on 2026-12-04, to correct
-statements that had gone stale against `main` (a moved web file, a `!r` claim that 1.18.0 made
-false, the tool versions and what was run) and to mention the rebuilt tests.
+time after an upstream change conflicted with it, and on 2026-12-12 so that its CI could run. The
+title and body below are the ones on the PR. The title is unchanged since it was opened. The body
+was edited on 2026-12-04, to correct statements that had gone stale against `main` (a moved web
+file, a `!r` claim that 1.18.0 made false, the tool versions and what was run) and to mention the
+rebuilt tests, and again on 2026-12-12, for three passages that upstream refactors had made stale
+(where the branch already collects warnings, a renamed web hook, the RAG-pipeline importer's new
+location).
 
 ---
 
@@ -33,8 +36,9 @@ loss; at runtime the node then returns `succeeded` with `result: []`, which is t
 search that legitimately matched nothing.
 
 This change reports the discard through the mechanism the file already has: `DslImportWarning`,
-which the same `match`-case branch already collects for agent-package references a few lines
-below. The encryption is untouched; the import still succeeds, and the reference is neither
+which the same `match`-case branch already collects right after the knowledge-retrieval block
+(`knowledge_fs_space_unresolved`) and for agent-package references further down. The encryption
+is untouched; the import still succeeds, and the reference is neither
 restored nor existence-checked. Only the silent omission is reported, so the operator knows which
 node to rebind. This is the patch offered in #43062.
 
@@ -79,12 +83,12 @@ otherwise return `COMPLETED` now returns `COMPLETED_WITH_WARNINGS`. Every in-tre
 status: the controllers special-case only `FAILED` and `PENDING`
 (`controllers/console/app/app_import.py`, `controllers/openapi/app_dsl.py`,
 `controllers/inner_api/app/dsl.py`), `services/app/console_service.py` and
-`services/data_migration/import_service.py` accept it explicitly, and the web create-from-DSL,
-update-DSL and `use-import-dsl` surfaces branch on it. An import that loses nothing is unaffected.
+`services/data_migration/import_service.py` accept it explicitly, and the web create-from-DSL
+(`use-app-import`) and update-DSL surfaces branch on it. An import that loses nothing is unaffected.
 
-Out of scope, deliberately: the RAG-pipeline importer has a structurally identical drop, but
-`rag_pipeline_dsl_service.py` has no `_warnings` collector and `RagPipelineImportResponse` has no
-`warnings` field, so reporting there needs a schema change first. Separate issue.
+Out of scope, deliberately: the RAG-pipeline importer has a structurally identical drop (now in
+`api/domain/rag_pipeline/dsl.py`, since #47834), but its import result has no `warnings` field,
+so reporting there needs a schema change first. Separate issue.
 
 ## Verification
 
@@ -128,3 +132,5 @@ Out of scope, deliberately: the RAG-pipeline importer has a structurally identic
 - After opening, comment once on #43062 linking the PR, so the issue shows both.
 - 2026-12-04: the verification above was redone on the rebased branch and the body's Verification
   section rewritten to match; what was run, and how, is in `docs/repro-log.md`.
+- 2026-12-12: rebased again, the verification redone, three stale passages corrected, and a first
+  comment posted on the PR; all in `docs/repro-log.md`.

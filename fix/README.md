@@ -6,13 +6,14 @@ reproduction that established the defect.
 Opened upstream as [#43280](https://github.com/langgenius/dify/pull/43280) on 2026-09-30, with
 `Fixes #43062`. Dify's PR template asks for an associated issue and warns that a PR without prior
 discussion may be closed (`.github/pull_request_template.md` on `main`), so the issue was filed
-first. Rebased onto `main` on 2026-10-28 and again on 2026-12-04, when the tests were also rebuilt
-for `main`'s new CI guards; see `docs/repro-log.md`.
+first. Rebased onto `main` on 2026-10-28, again on 2026-12-04, when the tests were also rebuilt
+for `main`'s new CI guards, and on 2026-12-12, because the main CI runs had never been created for
+the previous push; see `docs/repro-log.md`.
 
 | | |
 |---|---|
 | Patch | [`0001-report-dropped-knowledge-references.patch`](0001-report-dropped-knowledge-references.patch) |
-| Applies to | `langgenius/dify` `origin/main` @ `409314a4a1` (2026-12-04) — the PR branch was rebased onto it after #45918 conflicted, so the patch applies cleanly; opened as [#43280](https://github.com/langgenius/dify/pull/43280) |
+| Applies to | `langgenius/dify` `origin/main` @ `a281f3aef7` (2026-12-10) — the PR branch was rebased onto it on 2026-12-12, so the patch applies cleanly; opened as [#43280](https://github.com/langgenius/dify/pull/43280) |
 | Size | `api/services/app_dsl_service.py` **+23 −9**; `api/tests/.../test_app_dsl_service.py` **+191** (a recording stand-in for `WorkflowService`, one helper, eight tests) |
 | Scope | the app-DSL carrier only. The RAG-pipeline carrier (S4) needs a response-schema change first and is deliberately not touched here |
 

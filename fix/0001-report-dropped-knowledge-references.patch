@@ -1,4 +1,4 @@
-From 29a9131d7af56c273202d32a84c7c510937fd40a Mon Sep 17 00:00:00 2001
+From 51c77d4327bedf26562a5b6eae723c4ca3235adb Mon Sep 17 00:00:00 2001
 From: ikunfloyd <146411514+ikunfloyd@users.noreply.github.com>
 Date: Fri, 25 Sep 2026 21:26:49 -0700
 Subject: [PATCH] fix(api): report knowledge-retrieval dataset ids dropped on
@@ -20,11 +20,12 @@ node returns SUCCEEDED with result: [], which is indistinguishable from
 a query that legitimately matched nothing.
 
 Report it through the mechanism this file already carries.
-DslImportWarning is constructed in services/agent/dsl_service.py for the
-other kinds of reference that cannot be restored in the target
-workspace, and this same match-case branch already extends
-self._warnings with those a few lines below; the knowledge-retrieval
-branch was the one that collected nothing.
+DslImportWarning is constructed under services/agent/ for the other
+kinds of reference that cannot be restored in the target workspace,
+and this same match-case branch already collects warnings right after
+this loop (knowledge_fs_space_unresolved) and further down (agent
+packages); the knowledge-retrieval loop was the one that collected
+nothing.
 
 Externally visible change: a cross-workspace import that loses a
 reference and would otherwise return COMPLETED now returns
@@ -48,10 +49,10 @@ reselection.
  2 files changed, 214 insertions(+), 9 deletions(-)
 
 diff --git a/api/services/app_dsl_service.py b/api/services/app_dsl_service.py
-index 638492bf45..f15a168981 100644
+index eb1722e373..6c0526651e 100644
 --- a/api/services/app_dsl_service.py
 +++ b/api/services/app_dsl_service.py
-@@ -888,18 +888,32 @@ class AppDslService:
+@@ -904,18 +904,32 @@ class AppDslService:
                  graph = graph.copy()
                  graph.pop("viewport", None)
                  graph = self._import_external_graph(graph, tenant_id=target_tenant_id, account_id=account.id)
@@ -94,10 +95,10 @@ index 638492bf45..f15a168981 100644
                      session=self._session,
                      tenant_id=app.tenant_id,
 diff --git a/api/tests/unit_tests/services/test_app_dsl_service.py b/api/tests/unit_tests/services/test_app_dsl_service.py
-index e39d1bbf99..71e4f6cd50 100644
+index 42358a5c78..db46bc5f2e 100644
 --- a/api/tests/unit_tests/services/test_app_dsl_service.py
 +++ b/api/tests/unit_tests/services/test_app_dsl_service.py
-@@ -992,6 +992,197 @@ def test_create_or_update_app_removes_imported_workflow_viewport(monkeypatch: py
+@@ -1007,6 +1007,197 @@ def test_create_or_update_app_removes_imported_workflow_viewport(monkeypatch: py
      assert imported_graph["viewport"] == {"x": 100, "y": 200, "zoom": 1.5}
  
  

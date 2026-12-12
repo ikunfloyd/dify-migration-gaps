@@ -662,3 +662,64 @@ sites use `!r`); the web file path (moved by #47176); the Verification section (
 1.17.1 build, "left to CI"); and the checklist remark. A fifth line changed because the tests did.
 Nothing else in the body moved, and its CRLF line endings were kept, so the edit history shows only
 those lines. No comment posted.
+
+## 2026-12-12 — rebased so CI could run; description corrected; first comment
+
+Nothing had happened on #43280 or #43062 since the push recorded in the 12-04 entry. The PR's
+Actions runs showed why nothing could: the head pushed then (`29a9131d7a`) had only four runs — Semantic Pull Request
+waiting for approval and the three labelers in `startup_failure` — while the previous head
+(`762f856e9a`) had had all seven `pull_request` workflows, Main CI included, waiting for approval.
+The push had landed during the repo-wide Actions failure noted in the 12-04 entry, and Main CI was
+never created for it, so approving the one pending run would have run only the title check. That
+entry recorded the labelers as repo-wide noise and missed the missing runs; only a new push creates
+them. 1.21.0 shipped on 12-11 without the PR.
+
+Rebased onto `origin/main @ a281f3aef7` (2026-12-10) without touching the patch: the stable
+patch-id is the same as `29a9131d7a`'s, and author and author date are unchanged. One paragraph of
+the commit message was rewritten: #47926 had moved most `DslImportWarning` construction sites from
+`services/agent/dsl_service.py` into `services/agent/package_soul.py`, and the agent-package
+warnings the message placed "a few lines below" now sit further down the branch (line 980; the
+loop starts at 907), with `knowledge_fs_space_unresolved` collected directly after the loop. New
+head `51c77d4327`.
+
+Verification, on the exact tree of that commit — a tarball of `main` from GitHub with the patch
+applied and the five export-ignored files restored, tree hash `cc224f1760` matched against the
+commit — in a throwaway `dify-api:1.18.0` container (Python 3.13.17) with a venv synced from
+`main`'s lock (`--dev --group evaluation`):
+
+- `-k knowledge` 8 passed; the whole of `test_app_dsl_service.py` 138 passed;
+  `services/app/test_console_service.py`, which also drives the import with knowledge-retrieval
+  nodes, 76 passed.
+- `main`'s service with the new tests: 5 failed / 133 passed, the same five as before, each on the
+  warning or status assertion.
+- The Style job's steps, in its order: `lint-imports` 180 kept, 0 broken; response-contract lint
+  0 mismatches; the billing-client check; all ten guard scripts exit 0 with `main` as `HEAD^1` (a
+  `Mock()` planted in a throwaway commit made `check_no_new_test_doubles` fail, so the harness was
+  live); `make type-check-core`, i.e. pyrefly 1.5.0 under the core, `tests/unit_tests` and
+  `tests/e2e_tests/containers` configs, 0 diagnostics each; `dotenv-linter` clean. `ruff format
+  --check` and `ruff check` (0.17.3) over `api/` clean.
+- Not run: `tests/e2e_tests/containers/services/test_app_dsl_service.py`, which needs database
+  containers. None of its tests imports a knowledge-retrieval node whose ids fail to decode.
+
+Before pushing, the commit, the description edit and the comment were reviewed a second time,
+independently of the checks above; that pass caught the stale commit-message paragraph and two
+wording problems in the comment.
+
+Pushed with `--force-with-lease` on `29a9131d7a` (`+ 29a9131d7a...51c77d4327`, forced update).
+GitHub: head `51c77d4327`, one commit, +214/−9, `MERGEABLE`; all seven `pull_request` workflows
+created, each waiting for approval; both labelers succeeded.
+
+The description had three passages that `main` had made stale, corrected in a second edit: where
+the branch already collects warnings ("a few lines below"); the web import hook (`use-import-dsl`,
+replaced by `use-app-import` in #48109 on 12-09); and the RAG-pipeline importer, whose
+`rag_pipeline_dsl_service.py` #47834 deleted on 12-07 (the drop now lives in
+`api/domain/rag_pipeline/dsl.py`). Every other statement in the body was rechecked against the new
+tree and still holds. CRLF kept; the live body was read back and matches byte for byte.
+
+The first comment on the PR
+([#issuecomment-7659563706](https://github.com/langgenius/dify/pull/43280#issuecomment-7659563706))
+asks for the workflow runs to be approved, addressed to crazywoola, who kept this PR when closing
+#43083, and points GareArc's #48169 (a knowledge-retrieval node silently returning `[]` after its
+knowledge base is deleted) and its fix #48167 at the import-time case, which that fix cannot see
+because the ids are gone before the node runs. Before posting: still no comments or reviews, Main
+CI still waiting, and a trial merge with #48160 (which touches both files) clean.

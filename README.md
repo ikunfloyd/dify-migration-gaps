@@ -89,8 +89,9 @@ first — the ledger is authoritative, the prose is not.
 [**#43062**](https://github.com/langgenius/dify/issues/43062) was filed upstream on 2026-09-28 for
 the app-DSL carrier, carrying the patch offer. The patch in [`fix/`](fix/) followed on 2026-09-30
 as [**#43280**](https://github.com/langgenius/dify/pull/43280); it was rebased onto `main` on
-2026-10-28 and again on 2026-12-04, each time after an upstream change conflicted with it, and is
-awaiting review. The RAG-pipeline issue is
+2026-10-28 and again on 2026-12-04, each time after an upstream change conflicted with it, and on
+2026-12-12 so that its CI could run at all. It is awaiting workflow approval and review. The
+RAG-pipeline issue is
 written ([`docs/issue-b-rag-pipeline.md`](docs/issue-b-rag-pipeline.md)) but held until that one
 gets a response — the two need different-sized fixes, and filing both at once puts the small
 decision behind the large one.
